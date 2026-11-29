@@ -13,25 +13,30 @@ public class MainActivity extends Activity {
  private boolean ready(){return ir!=null && ir.hasIrEmitter();}
  @Override public void onCreate(Bundle b){super.onCreate(b); ir=(ConsumerIrManager)getSystemService(CONSUMER_IR_SERVICE);
  getWindow().setStatusBarColor(0xff080d19); getWindow().setNavigationBarColor(0xff080d19);
- ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true); scroll.setBackgroundColor(0xff080d19);
- panel=new LinearLayout(this); panel.setOrientation(1); panel.setPadding(dp(18),dp(20),dp(18),dp(32)); scroll.addView(panel); setContentView(scroll);
- TextView title=label("ZEN CONTROL",28,0xff54c8ff); title.setTypeface(null,Typeface.BOLD); panel.addView(title);
- panel.addView(label("SMART REMOTE  /  LG",13,0xffb5c6dc));
- status=label(ready()?"Emissor IR detectado":"Celular sem emissor IR compatível",14,ready()?0xff7ee2aa:0xffffb080); panel.addView(status);
- Spinner s=new Spinner(this); s.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"LG padrão (NEC)","LG alternativo (experimental)"})); s.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int pos,long id){profile=pos;}public void onNothingSelected(AdapterView<?> p){}}); panel.addView(s);
- LinearLayout modes=new LinearLayout(this); panel.addView(modes);
- Button irMode=new Button(this), wifiMode=new Button(this); irMode.setText("Infravermelho"); wifiMode.setText("Wi-Fi"); modes.addView(irMode,new LinearLayout.LayoutParams(0,dp(52),1)); modes.addView(wifiMode,new LinearLayout.LayoutParams(0,dp(52),1));
- irMode.setOnClickListener(v->{wifi=false;getPreferences(0).edit().putBoolean("wifi",false).apply();s.setVisibility(View.VISIBLE);status.setText(ready()?"Infravermelho ativo":"Emissor indisponível");});
- wifiMode.setOnClickListener(v->{wifi=true;getPreferences(0).edit().putBoolean("wifi",true).apply();s.setVisibility(View.GONE);chooseTv();});
- if(getPreferences(0).getBoolean("wifi",false)){wifi=true;s.setVisibility(View.GONE);status.setText("Wi-Fi: toque para conectar");}
-
- row(new String[]{"⏻ Energia","Entrada","Mudo"},new int[]{8,11,9});
- row(new String[]{"VOL +","▲","CH +"},new int[]{2,64,0});
- row(new String[]{"◀","OK","▶"},new int[]{7,68,6});
- row(new String[]{"VOL −","▼","CH −"},new int[]{3,65,1});
- row(new String[]{"Voltar","Home","Config."},new int[]{40,124,67});
- row(new String[]{"Lista","Info","Q.View"},new int[]{76,170,26});
- panel.addView(label("Aponte o emissor do celular para a TV.",12,0xff9aacc4)); TextView credit=label("Um produto Zen Time Pro\nDesenvolvido por Douglas Araujo",11,0xff8295ad); credit.setGravity(Gravity.CENTER); panel.addView(credit);}
+ getWindow().setStatusBarColor(0xff080c15);getWindow().setNavigationBarColor(0xff080c15);
+ setContentView(new RemoteView());}
+ private class RemoteView extends View {
+ android.graphics.Canvas c; android.graphics.Paint p=new android.graphics.Paint(3); float scale,ox,oy; java.util.ArrayList<android.graphics.RectF> zones=new java.util.ArrayList<>();java.util.ArrayList<Runnable> actions=new java.util.ArrayList<>();
+ RemoteView(){super(MainActivity.this);setBackgroundColor(0xff080c15);wifi=getPreferences(0).getBoolean("wifi",false);status=new TextView(MainActivity.this){@Override public void setText(CharSequence t,BufferType b){super.setText(t,b);RemoteView.this.postInvalidate();}};status.setText(wifi?"Wi-Fi: toque para conectar":ready()?"✓  Controle LG":"Emissor IR indisponível");}
+ void rect(float x,float y,float w,float h,float r,int color){p.setColor(color);p.setStyle(android.graphics.Paint.Style.FILL);c.drawRoundRect(x,y,x+w,y+h,r,r,p);}
+ void txt(String t,float x,float y,float size,int color,boolean bold){p.setColor(color);p.setTextSize(size);p.setTypeface(bold?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);p.setTextAlign(android.graphics.Paint.Align.CENTER);c.drawText(t,x,y,p);}
+ void hit(float x,float y,float w,float h,Runnable r){zones.add(new android.graphics.RectF(x,y,x+w,y+h));actions.add(r);}
+ void key(float x,float y,float w,float h,String t,int code){rect(x,y,w,h,15,0xff142238);txt(t,x+w/2,y+h/2+6,15,0xffe1e9f5,false);hit(x,y,w,h,()->send(code,t));}
+ void arrow(float x,float y,String t,int code){txt(t,x,y+10,34,0xffe1e9f5,false);hit(x-24,y-24,48,48,()->send(code,t));}
+ @Override protected void onDraw(android.graphics.Canvas canvas){super.onDraw(canvas);c=canvas;scale=Math.min(getWidth()/360f,getHeight()/610f);ox=(getWidth()-360*scale)/2;oy=(getHeight()-610*scale)/2;c.save();c.translate(ox,oy);c.scale(scale,scale);zones.clear();actions.clear();
+ txt("ZEN CONTROL",100,39,24,0xff00c8ff,true);txt("Smart Remote • LG",82,62,14,0xffaab2bf,false);txt("⏻",330,49,30,0xffef535b,false);hit(300,12,60,55,()->send(8,"Energia"));
+ rect(16,80,328,50,14,0xff111e2e);txt("◉  Infravermelho",110,111,17,wifi?0xffe1e9f5:0xff00c8ff,true);txt("Wi-Fi",300,111,17,wifi?0xff00c8ff:0xffe1e9f5,true);hit(16,80,220,50,()->{wifi=false;getPreferences(0).edit().putBoolean("wifi",false).apply();status.setText(ready()?"✓  Controle LG":"Emissor IR indisponível");invalidate();});hit(236,80,108,50,()->{wifi=true;getPreferences(0).edit().putBoolean("wifi",true).apply();invalidate();chooseTv();});
+ txt(status.getText().toString(),180,157,12,0xffaab2bf,false);
+ rect(25,186,60,150,30,0xff142238);rect(275,186,60,150,30,0xff142238);txt("VOL",55,265,12,0xff9aacc4,false);txt("CH",305,265,12,0xff9aacc4,false);
+ arrow(55,211,"+",2);arrow(55,307,"−",3);arrow(305,211,"+",0);arrow(305,307,"−",1);
+ p.setColor(0xff007bff);c.drawCircle(180,261,81,p);p.setColor(0xff111e2e);c.drawCircle(180,261,79,p);p.setColor(0xff007bff);c.drawCircle(180,261,35,p);txt("OK",180,267,19,0xffffffff,true);hit(145,226,70,70,()->send(68,"OK"));
+ arrow(180,199,"⌃",64);arrow(180,323,"⌄",65);arrow(118,261,"‹",7);arrow(242,261,"›",6);
+ key(25,359,96,44,"Voltar",40);key(132,359,96,44,"Home",124);key(239,359,96,44,"Mudo",9);key(25,413,96,44,"Entrada",11);key(132,413,96,44,"Config.",67);key(239,413,96,44,"Menu",67);
+ int[] colors={0xffef4444,0xff22c55e,0xffeab308,0xff3b82f6};int[] codes={114,113,99,97};String[] names={"Vermelho","Verde","Amarelo","Azul"};for(int i=0;i<4;i++){final int n=i;rect(30+i*78,478,64,10,5,colors[i]);hit(25+i*78,465,74,35,()->send(codes[n],names[n]));}
+ rect(16,532,328,1,0,0xff26394d);txt("Um produto Zen Time Pro",180,564,12,0xffaab2bf,false);txt("Desenvolvido por Douglas Araujo • v2.0",180,592,11,0xff8295ad,false);c.restore();}
+ @Override public boolean onTouchEvent(android.view.MotionEvent e){if(e.getAction()==MotionEvent.ACTION_UP){float x=(e.getX()-ox)/scale,y=(e.getY()-oy)/scale;for(int i=0;i<zones.size();i++)if(zones.get(i).contains(x,y)){performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);actions.get(i).run();invalidate();break;}performClick();}return true;}
+ @Override public boolean performClick(){super.performClick();return true;}
+ }
  private TextView label(String t,int size,int color){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setPadding(0,dp(6),0,dp(6));return v;}
  private void row(String[] names,int[] codes){LinearLayout r=new LinearLayout(this);panel.addView(r);for(int i=0;i<names.length;i++){final int code=codes[i]; final String name=names[i];Button v=new Button(this);v.setText(name);v.setAllCaps(false);v.setTextColor(Color.WHITE);v.setTextSize(16);GradientDrawable bg=new GradientDrawable();bg.setColor(code==8?0xffa62f43:code==68?0xff007bff:0xff142238);bg.setCornerRadius(dp(16));bg.setStroke(dp(1),0xff243c58);v.setBackground(bg);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(68),1);p.setMargins(dp(4),dp(5),dp(4),dp(5));r.addView(v,p);v.setOnClickListener(w->{w.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);send(code,name);});}}
  private void send(int cmd,String name){if(wifi){sendWifi(cmd,name);return;}if(!ready()){status.setText("Emissor infravermelho indisponível");return;}try{int addr=profile==0?4:32;int[] bytes={addr,addr^255,cmd,cmd^255};int[] pattern=new int[67];pattern[0]=9000;pattern[1]=4500;int j=2;for(int x:bytes)for(int bit=0;bit<8;bit++){pattern[j++]=560;pattern[j++]=((x>>bit)&1)==1?1690:560;}pattern[j]=560;ir.transmit(38000,pattern);status.setText("Sinal enviado: "+name);}catch(RuntimeException e){status.setText("Falha ao transmitir sinal IR");}}
@@ -53,6 +58,6 @@ public class MainActivity extends Activity {
  public void onClosed(okhttp3.WebSocket ws,int c,String reason){if(ws==socket){paired=false;msg("TV desconectada");}}
  });}
  private void request(String uri,org.json.JSONObject payload){try{org.json.JSONObject j=new org.json.JSONObject().put("id","cmd"+(++seq)).put("type","request").put("uri","ssap://"+uri);if(payload!=null)j.put("payload",payload);socket.send(j.toString());}catch(Exception e){msg("Falha no comando Wi-Fi");}}
- private void sendWifi(int code,String name){if(!paired){chooseTv();return;}String key=null;switch(code){case 2:request("audio/volumeUp",null);return;case 3:request("audio/volumeDown",null);return;case 0:request("tv/channelUp",null);return;case 1:request("tv/channelDown",null);return;case 8:request("system/turnOff",null);return;case 9:key="MUTE";break;case 64:key="UP";break;case 65:key="DOWN";break;case 7:key="LEFT";break;case 6:key="RIGHT";break;case 68:key="ENTER";break;case 40:key="BACK";break;case 124:key="HOME";break;case 67:key="MENU";break;case 11:key="INPUT";break;case 170:key="INFO";break;case 91:key="EXIT";break;case 76:key="LIST";break;case 26:key="QVIEW";break;}if(key!=null&&pointer!=null){pointer.send("type:button\nname:"+key+"\n\n");}else msg("Comando indisponível neste modo");}
+ private void sendWifi(int code,String name){if(!paired){chooseTv();return;}String key=null;switch(code){case 2:request("audio/volumeUp",null);return;case 3:request("audio/volumeDown",null);return;case 0:request("tv/channelUp",null);return;case 1:request("tv/channelDown",null);return;case 8:request("system/turnOff",null);return;case 114:key="RED";break;case 113:key="GREEN";break;case 99:key="YELLOW";break;case 97:key="BLUE";break;case 9:key="MUTE";break;case 64:key="UP";break;case 65:key="DOWN";break;case 7:key="LEFT";break;case 6:key="RIGHT";break;case 68:key="ENTER";break;case 40:key="BACK";break;case 124:key="HOME";break;case 67:key="MENU";break;case 11:key="INPUT";break;case 170:key="INFO";break;case 91:key="EXIT";break;case 76:key="LIST";break;case 26:key="QVIEW";break;}if(key!=null&&pointer!=null){pointer.send("type:button\nname:"+key+"\n\n");}else msg("Comando indisponível neste modo");}
  @Override protected void onDestroy(){if(socket!=null)socket.cancel();if(pointer!=null)pointer.cancel();client.dispatcher().executorService().shutdown();super.onDestroy();}
 }
